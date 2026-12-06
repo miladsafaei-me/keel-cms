@@ -123,6 +123,13 @@ than raising, so a host with no topic/desk/tag pages simply omits those buckets
 with no per-project sitemap code. The archive thin-content threshold is
 `KEEL_CMS["archive_min_contents"]` (default 4).
 
+**Google News sitemap** (`news_sitemap.py`, since v0.19.0). `news_sitemap_view(publication=..., language=...)`
+returns a view for the sitemap Google News reads: published `NewsPost` rows of the last 48 hours, at most 1000,
+each with `news:publication`, `news:publication_date`, `news:title` and, when the host passes `image_url(story)`,
+an `image:image` block. `base_url` makes every `<loc>` absolute on the canonical host; `queryset()` narrows the
+stories for a host with its own publication rule. The host mounts it at a path it confirmed (CryptoTech:
+`/news-sitemap.xml`).
+
 ## The `cp-` class contract (with keel-ui)
 
 `markdown_convert` and the editor JS recognize the `cp-*` component-library class
