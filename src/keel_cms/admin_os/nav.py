@@ -12,14 +12,16 @@ from django.urls import reverse
 
 from keel_web.admin_shell.nav import resolve_nav_active
 
+from keel_cms.config import admin_nav_hook
+
 
 def _url(name: str) -> str:
     return reverse(f"keel_cms_admin:{name}")
 
 
-def build_cms_nav(request):
-    """Return the panel sections with active/open state resolved for ``request.path``."""
-    sections = [
+def cms_sections():
+    """The CMS's own sidebar sections, for a host's sidebar callable to place."""
+    return [
         {
             "label": "Overview",
             "items": [
@@ -63,4 +65,13 @@ def build_cms_nav(request):
             ],
         },
     ]
+
+
+def build_cms_nav(request):
+    """Return the panel sections with active/open state resolved for ``request.path``.
+
+    ``KEEL_CMS["admin_nav_hook"]`` set: the host's sidebar; unset: the CMS's own.
+    """
+    hook = admin_nav_hook()
+    sections = hook(request) if hook else cms_sections()
     return resolve_nav_active(sections, request.path)

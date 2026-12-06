@@ -129,6 +129,12 @@ _DEFAULTS = {
     # run keel-web's auth/client apps still has a working logout.
     "admin_os_enabled": True,
     "admin_logout_url": "/staff/django/logout/",
+    # Dotted path to ``fn(request) -> sections`` (the structure keel-web's
+    # ``resolve_nav_active`` takes). Set, every Admin OS page draws this sidebar
+    # in place of the CMS-only one, so a host whose staff panel also holds other
+    # pages (keel-web's users and newsletter) shows one sidebar everywhere. Point
+    # it at the same callable as ``KEEL_WEB["admin_shell"]["nav"]``.
+    "admin_nav_hook": None,
     # Thin-content threshold for the archive sitemaps (desk / topic / tag): an
     # archive is indexed only once it lists at least this many published contents
     # (default 4 -> "more than 3"). Keep it in sync with the host's on-page
@@ -295,6 +301,11 @@ def glossary_surface_labels() -> dict:
 def admin_os_enabled() -> bool:
     """Advisory flag; the host still opts in by including the admin_os URLconf."""
     return bool(cms_setting("admin_os_enabled"))
+
+
+def admin_nav_hook():
+    """The host's sidebar callable, or ``None`` to draw the CMS-only sidebar."""
+    return _resolve_hook("admin_nav_hook")
 
 
 def admin_logout_url() -> str:
