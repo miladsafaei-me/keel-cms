@@ -72,6 +72,18 @@ degrades to a safe no-op, so ``import keel_cms`` succeeds with no configuration)
         "glossary_visual_renderers": {
             "term_illustration": "myapp.visuals.illustration.render",
         },
+
+        # The site's Telegram news channel (keel_cms.telegram_channel and the
+        # ``cms_telegram_channel`` command): each published news story is posted
+        # there once, as its lead picture with the title, the summary, the link
+        # and the topics as hashtags. The bot must be an admin of the channel.
+        # Default: {} -> the command reports "not configured" and sends nothing.
+        "telegram_channel": {
+            "bot_token": "123:ABC",               # from the host .env, never in git
+            "chat_id": "@AcmeNews",               # the channel's @username or numeric id
+            "base_url": "https://acme.example",   # absolute links in the post
+            "read_more": "Read the full story",   # the link text (optional)
+        },
     }
 
 Two related settings live at the top level of ``settings`` rather than inside the
@@ -140,6 +152,7 @@ _DEFAULTS = {
     # (default 4 -> "more than 3"). Keep it in sync with the host's on-page
     # archive robots-meta rule so the sitemap and the meta never disagree.
     "archive_min_contents": 4,
+    "telegram_channel": {},
 }
 
 # Default swappable target for TopicCluster.conversion_landing. Resolved at

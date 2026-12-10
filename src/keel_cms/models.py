@@ -1657,3 +1657,24 @@ class NewsComment(models.Model):
 
     def __str__(self) -> str:
         return f"Comment by {self.author_name or self.user} on {self.news_post}"
+
+
+class NewsChannelPost(models.Model):
+    """One news story posted to one Telegram channel (keel_cms.telegram_channel).
+
+    The row is the "already sent" mark: a story is posted to a channel at most once.
+    """
+
+    news_post = models.ForeignKey(NewsPost, on_delete=models.CASCADE, related_name="channel_posts")
+    chat_id = models.CharField(max_length=64)
+    message_id = models.BigIntegerField(null=True, blank=True)
+    sent_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "news_channel_post"
+        constraints = [
+            models.UniqueConstraint(fields=["news_post", "chat_id"], name="news_channel_post_once"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.news_post_id} -> {self.chat_id}"
