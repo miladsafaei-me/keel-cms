@@ -133,7 +133,8 @@ stories for a host with its own publication rule. The host mounts it at a path i
 **Telegram news channel** (`telegram_channel.py`, since v0.20.0). The command `cms_telegram_channel`, run on a host
 timer, posts each published `NewsPost` once to the channel in `KEEL_CMS["telegram_channel"]` (`bot_token`,
 `chat_id`, `base_url`, `read_more`): the lead picture re-encoded as JPEG with an HTML caption (title, summary, link,
-topics as hashtags), or a text post when there is no picture. `NewsChannelPost` (`news_channel_post`) is the
+topics as hashtags) with a button under it that opens the story (v0.20.1), or a text post when there is no
+picture. `--add-buttons` puts the button under posts sent before it existed. `NewsChannelPost` (`news_channel_post`) is the
 "already sent" mark. Each run takes at most `--limit` stories of the last `--max-age-hours`, oldest first;
 `--slug` posts one story, `--mark-sent` records a baseline without posting, `--dry-run` prints the captions.
 

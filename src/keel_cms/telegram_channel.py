@@ -3,8 +3,9 @@
 The host sets ``KEEL_CMS["telegram_channel"]`` (bot token, channel id, base URL); the
 ``cms_telegram_channel`` command, run on a timer, calls :func:`post_pending`. A story is
 posted as its lead picture with an HTML caption: the title, the summary, a link to the
-story and its topics as hashtags. A story without a picture, or whose picture Telegram
-refuses, goes out as a text message with a link preview instead.
+story and its topics as hashtags, plus a button under the post that opens the story (a
+link inside a caption is easy to miss on some clients; the button never is). A story
+without a picture, or whose picture Telegram refuses, goes out as a text message instead.
 
 The picture is uploaded, not passed by URL: lead pictures are WebP, which Telegram does
 not take as a photo, so a file under ``MEDIA_ROOT`` is re-encoded as JPEG first.
@@ -149,10 +150,16 @@ def _call(chan: Channel, method: str, body: bytes, content_type: str) -> tuple[b
     return True, "sent", payload.get("result") or {}
 
 
-def _send_photo(chan: Channel, photo: bytes, filename: str, text: str) -> tuple[bool, str, dict]:
+def button(chan: Channel, post: NewsPost) -> str:
+    """The inline keyboard under a post: one button that opens the story, as JSON."""
+    return json.dumps({"inline_keyboard": [[{"text": chan.read_more, "url": story_url(chan, post)}]]})
+
+
+def _send_photo(chan: Channel, photo: bytes, filename: str, text: str, markup: str) -> tuple[bool, str, dict]:
     boundary = f"----keelcms{uuid.uuid4().hex}"
     body = b""
-    for name, value in {"chat_id": chan.chat_id, "caption": text, "parse_mode": "HTML"}.items():
+    fields = {"chat_id": chan.chat_id, "caption": text, "parse_mode": "HTML", "reply_markup": markup}
+    for name, value in fields.items():
         body += f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode("utf-8")
     body += (
         f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="{filename}"\r\n'
@@ -161,23 +168,41 @@ def _send_photo(chan: Channel, photo: bytes, filename: str, text: str) -> tuple[
     return _call(chan, "sendPhoto", body, f"multipart/form-data; boundary={boundary}")
 
 
-def _send_message(chan: Channel, text: str) -> tuple[bool, str, dict]:
-    body = json.dumps({"chat_id": chan.chat_id, "text": text, "parse_mode": "HTML"}).encode("utf-8")
+def _send_message(chan: Channel, text: str, markup: str) -> tuple[bool, str, dict]:
+    body = json.dumps({
+        "chat_id": chan.chat_id, "text": text, "parse_mode": "HTML", "reply_markup": json.loads(markup),
+        "link_preview_options": {"is_disabled": False},
+    }).encode("utf-8")
     return _call(chan, "sendMessage", body, "application/json")
 
 
 def post_story(chan: Channel, post: NewsPost) -> tuple[bool, str]:
     """Post one story and mark it sent. ``(sent, detail)``; never raises on a Telegram failure."""
     photo = _photo_bytes(post.featured_image_url)
+    markup = button(chan, post)
     ok, detail, result = False, "no picture", {}
     if photo:
-        ok, detail, result = _send_photo(chan, photo[0], photo[1], caption(chan, post))
+        ok, detail, result = _send_photo(chan, photo[0], photo[1], caption(chan, post), markup)
     if not ok:
-        ok, detail, result = _send_message(chan, caption(chan, post, MESSAGE_LIMIT))
+        ok, detail, result = _send_message(chan, caption(chan, post, MESSAGE_LIMIT), markup)
     if ok:
         NewsChannelPost.objects.get_or_create(
             news_post=post, chat_id=chan.chat_id, defaults={"message_id": result.get("message_id")},
         )
+    return ok, detail
+
+
+def add_button(chan: Channel, sent: NewsChannelPost) -> tuple[bool, str]:
+    """Put the story button under a post sent before the button existed. ``(ok, detail)``; never raises."""
+    if not sent.message_id:
+        return False, "no message id recorded"
+    body = json.dumps({
+        "chat_id": chan.chat_id, "message_id": sent.message_id,
+        "reply_markup": json.loads(button(chan, sent.news_post)),
+    }).encode("utf-8")
+    ok, detail, _ = _call(chan, "editMessageReplyMarkup", body, "application/json")
+    if not ok and "message is not modified" in detail:
+        return True, "already has the button"
     return ok, detail
 
 
